@@ -22,7 +22,6 @@ import {
   type IndexerFormState,
   toIndexerInput,
 } from '@/features/admin/indexer-form'
-import { useProGate } from '@/features/license/pro-gate'
 import { dateLocale } from '@/features/requests/request-status'
 import { RulesTab } from '@/routes/indexing-rules'
 import {
@@ -57,14 +56,8 @@ export function IndexersPage() {
   const tabParam = searchParams.get('tab')
   const tab = tabParam === 'rules' ? tabParam : 'list'
   const [createOpen, setCreateOpen] = useState(false)
-  const gate = useProGate()
-  const openCreate = (open: boolean) => {
-    if (open && !gate.allowsMore('indexers')) return
-    setCreateOpen(open)
-  }
   return (
     <>
-      {gate.dialog}
       <PageHeader
         title={t('navAdminIndexers')}
         back="/settings"
@@ -82,7 +75,7 @@ export function IndexersPage() {
               <button
                 type="button"
                 className="inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-[10px] bg-glass px-3 font-medium text-[14px] text-ink hover:bg-glass-hover"
-                onClick={() => openCreate(true)}
+                onClick={() => setCreateOpen(true)}
               >
                 <Plus className="size-4" aria-hidden="true" />
                 {t('addIndexer')}
@@ -91,24 +84,12 @@ export function IndexersPage() {
           </>
         }
       />
-      {tab === 'rules' ? (
-        <RulesTab />
-      ) : (
-        <IndexersTab createOpen={createOpen} setCreateOpen={openCreate} onProRequired={gate.explains} />
-      )}
+      {tab === 'rules' ? <RulesTab /> : <IndexersTab createOpen={createOpen} setCreateOpen={setCreateOpen} />}
     </>
   )
 }
 
-function IndexersTab({
-  createOpen,
-  setCreateOpen,
-  onProRequired,
-}: {
-  createOpen: boolean
-  setCreateOpen: (open: boolean) => void
-  onProRequired: (error: unknown) => boolean
-}) {
+function IndexersTab({ createOpen, setCreateOpen }: { createOpen: boolean; setCreateOpen: (open: boolean) => void }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const indexers = useIndexers()
@@ -145,10 +126,6 @@ function IndexersTab({
       setCreateOpen(false)
       toast.success(t('indexerCreated'))
     } catch (error) {
-      if (onProRequired(error)) {
-        setCreateOpen(false)
-        return
-      }
       toast.error(error instanceof Error ? error.message : t('indexerCreateFailed'))
     } finally {
       setSaving(false)

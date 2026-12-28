@@ -146,7 +146,6 @@ describe('editions (ADR 0011)', () => {
       storages: 3,
       downloadNodes: 2,
       members: 15,
-      indexers: 3,
       notificationChannels: 3,
     })
     expect(plus.upgrades.map((upgrade) => upgrade.key)).toEqual(['pro'])

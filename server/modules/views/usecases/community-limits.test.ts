@@ -97,10 +97,32 @@ function setup(
       list: async () => members,
       get: async (id: string) => members.find((item) => item.id === id) ?? null,
     },
+    indexerGateways: { torznab: {} },
     indexersRepo: {
       list: async () => indexers,
       get: async (id: string) => ({ ...indexers.find((item) => item.id === id), updatedAt: 'u', config: {} }),
-      create: vi.fn(),
+      create: vi.fn(
+        async (input: {
+          kind: string
+          description?: string
+          endpoint: string
+          credentials: Record<string, string>
+          options: Record<string, string>
+          enabled: boolean
+        }) => ({
+          id: 'third-indexer',
+          kind: input.kind,
+          description: input.description ?? null,
+          config: { endpoint: input.endpoint, credentials: input.credentials, options: input.options },
+          enabled: input.enabled,
+          healthStatus: 'unknown' as const,
+          healthMessage: null,
+          healthCheckedAt: null,
+          priority: 1,
+          createdAt: '2026-12-02T10:00:00.000Z',
+          updatedAt: '2026-12-02T10:00:00.000Z',
+        }),
+      ),
       update: vi.fn(async (id: string) => ({ ...indexers.find((item) => item.id === id), config: {} })),
     },
     notificationsRepo: {
@@ -134,7 +156,7 @@ const proRequired = (requirement: object) =>
   expect.objectContaining({ name: 'ProRequiredError', requirement: expect.objectContaining(requirement) })
 
 describe('Community limits [spec: editions/community-limit]', () => {
-  it('refuses one more storage, node, member, indexer or channel past the limit', async () => {
+  it('refuses one more storage, node, member or channel past the limit', async () => {
     const { deps, fakes } = setup()
     await expect(createStorage(deps, SECRET, { name: 'B', kind: 'zpan' } as never)).rejects.toEqual(
       proRequired({ limit: 'storages' }),
@@ -142,28 +164,24 @@ describe('Community limits [spec: editions/community-limit]', () => {
     await expect(createDownloader(deps, { kind: 'agent' } as never)).rejects.toEqual(
       proRequired({ limit: 'downloadNodes' }),
     )
-    await expect(createIndexer(deps, { kind: 'torznab' } as never)).rejects.toEqual(proRequired({ limit: 'indexers' }))
     await expect(
       assertWithinLimit(deps, 'notificationChannels', countOf(deps, 'notificationChannels')),
     ).rejects.toEqual(proRequired({ limit: 'notificationChannels' }))
     await expect(assertWithinLimit(deps, 'members', countOf(deps, 'members'))).rejects.toBeInstanceOf(ProRequiredError)
     expect(fakes.storagesRepo.create).not.toHaveBeenCalled()
     expect(fakes.downloadersRepo.create).not.toHaveBeenCalled()
-    expect(fakes.indexersRepo.create).not.toHaveBeenCalled()
   })
 
-  it('counts all configured indexers, excludes the hosted downloader and caps no synced lists', async () => {
+  it('counts the capped resources, excludes the hosted downloader and caps no indexers or synced lists', async () => {
     const { deps } = setup()
     const summary = await summaryOf(deps)
     expect(Object.fromEntries(summary.usage.map((item) => [item.limit, [item.used, item.max]]))).toEqual({
       storages: [2, 2],
       downloadNodes: [2, 2],
       members: [5, 5],
-      indexers: [2, 2],
       notificationChannels: [2, 2],
     })
     expect(summary.usage.find((item) => item.limit === 'downloadNodes')?.names).toEqual(['nas', 'mini'])
-    expect(summary.usage.find((item) => item.limit === 'indexers')?.names).toEqual(['knaben', 'Prowlarr'])
   })
 
   it('follows any number of list links', async () => {
@@ -187,15 +205,25 @@ describe('Community limits [spec: editions/community-limit]', () => {
     expect(create).toHaveBeenCalled()
   })
 
-  it('keeps existing items working: an indexer at the limit can still be changed', async () => {
+  it('keeps existing indexers working and adds more without an edition cap', async () => {
     const { deps, fakes } = setup()
     await updateIndexer(deps, 'prowlarr', { enabled: false })
     expect(fakes.indexersRepo.update).toHaveBeenCalled()
+    await expect(
+      createIndexer(deps, {
+        kind: 'torznab',
+        endpoint: 'https://indexer.test',
+        credentials: {},
+        options: {},
+        enabled: true,
+      } as never),
+    ).resolves.toMatchObject({ id: 'third-indexer', kind: 'torznab' })
+    expect(fakes.indexersRepo.create).toHaveBeenCalled()
   })
 
   it('lets Pro add past every limit', async () => {
     const { deps, fakes } = setup({ license: proLicense })
-    for (const limit of ['storages', 'downloadNodes', 'members', 'indexers', 'notificationChannels'] as const) {
+    for (const limit of ['storages', 'downloadNodes', 'members', 'notificationChannels'] as const) {
       await expect(assertWithinLimit(deps, limit, countOf(deps, limit))).resolves.toBeUndefined()
     }
     await createDownloader(deps, { kind: 'agent' } as never).catch(() => undefined)

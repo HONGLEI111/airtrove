@@ -6,14 +6,13 @@ export const PRO_EDITION = 'pro'
 
 export const COMMUNITY_EDITION = 'community'
 
-export const EDITION_LIMITS = ['storages', 'downloadNodes', 'members', 'indexers', 'notificationChannels'] as const
+export const EDITION_LIMITS = ['storages', 'downloadNodes', 'members', 'notificationChannels'] as const
 export type EditionLimit = (typeof EDITION_LIMITS)[number]
 
 export const DEFAULT_LIMITS: Record<EditionLimit, number> = {
   storages: 2,
   downloadNodes: 2,
   members: 5,
-  indexers: 2,
   notificationChannels: 2,
 }
 

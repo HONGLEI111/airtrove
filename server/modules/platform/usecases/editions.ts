@@ -3,6 +3,7 @@ import {
   DEFAULT_LIMITS,
   EDITION_LIMITS,
   type EditionLimit,
+  type EditionQuotas,
   type EditionSummary,
   type EditionUpgrade,
   type EditionUsageItem,
@@ -36,7 +37,6 @@ const LIMIT_NAMES: Record<EditionLimit, { one: string; many: string }> = {
   storages: { one: 'storage', many: 'storages' },
   downloadNodes: { one: 'download node', many: 'download nodes' },
   members: { one: 'member', many: 'members' },
-  indexers: { one: 'indexer', many: 'indexers' },
   notificationChannels: { one: 'notification channel', many: 'notification channels' },
 }
 
@@ -89,6 +89,14 @@ export async function editionState(deps: Pick<EditionDeps, 'siteSettings' | 'lic
   return verified ? fromRules(verified, purchaseUrl) : fromLicence(registration, purchaseUrl)
 }
 
+function statedQuotas(quotas: EditionQuotas): EditionQuotas {
+  const stated: EditionQuotas = {}
+  for (const limit of EDITION_LIMITS) {
+    if (quotas[limit] !== undefined) stated[limit] = quotas[limit]
+  }
+  return stated
+}
+
 function fromRules(rules: VerifiedRules, purchaseUrl: (key: string) => string | null): EditionState {
   const current = rules.current
   const rank = current?.rank ?? 0
@@ -98,7 +106,7 @@ function fromRules(rules: VerifiedRules, purchaseUrl: (key: string) => string | 
     .map((edition) => ({
       key: edition.key,
       name: edition.name,
-      quotas: edition.quotas,
+      quotas: statedQuotas(edition.quotas),
       features: edition.features,
       purchaseUrl: purchaseUrl(edition.key),
     }))

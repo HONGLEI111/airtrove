@@ -3,7 +3,6 @@ import { app } from '@server/app'
 import { bookWork } from '@server/test-support/composed-books'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { onePage } from './pagination'
-import { seedProLicense } from './pro-license'
 import { sessionCookie, sessionInsert } from './sessions'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -95,7 +94,6 @@ describe('Knaben indexer and TMDB dual-connection configuration', () => {
     })
     expect(knabenFetch).toHaveBeenCalledTimes(1)
 
-    await seedProLicense()
     const createdProwlarr = await request('/api/indexers', {
       method: 'POST',
       cookie,
@@ -161,7 +159,6 @@ describe('Knaben indexer and TMDB dual-connection configuration', () => {
 
   it('returns downloadable search results and health for the three public sources [spec: indexing/indexers/public-sources]', async () => {
     const cookie = await setupAdmin()
-    await seedProLicense()
     const hash = {
       yts: 'a'.repeat(40),
       torrentscsv: 'b'.repeat(40),

@@ -75,7 +75,6 @@ const counts = {
   storages: [] as string[],
   downloadNodes: [] as string[],
   members: [] as string[],
-  indexers: [] as string[],
   notificationChannels: [] as string[],
 }
 
@@ -96,6 +95,8 @@ describe('the rules an instance verified decide what it may do [spec: editions/v
     expect(state.features).toEqual([])
     expect(state.upgrades.map((upgrade) => upgrade.key)).toEqual(['plus', 'pro'])
     expect(state.upgrades[0].quotas.storages).toBe(3)
+    expect(state.upgrades[0].quotas.indexers).toBeUndefined()
+    expect(state.upgrades[0].quotas.listLinks).toBeUndefined()
     expect(state.upgrades[0].purchaseUrl).toBe('https://cloud.test/buy-plus')
   })
 
@@ -187,9 +188,9 @@ describe('an edition read from a licence alone, while the cloud states no rules'
 describe('the sentence an administrator reads when the dialog does not explain the refusal', () => {
   it('names the resource a limit caps and the edition that lifts it', async () => {
     const community = await deps()
-    const error = await assertWithinLimit(community, 'indexers', async () => 2).catch((cause: unknown) => cause)
+    const error = await assertWithinLimit(community, 'storages', async () => 2).catch((cause: unknown) => cause)
     expect(error).toBeInstanceOf(ProRequiredError)
-    expect((error as ProRequiredError).message).toBe('This edition allows 2 indexers; Pro allows more.')
+    expect((error as ProRequiredError).message).toBe('This edition allows 2 storages; Pro allows more.')
   })
 
   it('names the feature a Pro feature gates and the edition that grants it', async () => {
@@ -210,6 +211,12 @@ describe('the edition summary', () => {
       NOW,
     )
     expect(summary).toMatchObject({ edition: 'plus', editionName: 'Plus' })
+    expect(summary.usage.map((item) => item.limit)).toEqual([
+      'storages',
+      'downloadNodes',
+      'members',
+      'notificationChannels',
+    ])
     expect(summary.usage.find((item) => item.limit === 'storages')).toMatchObject({ used: 3, max: 3 })
     expect(summary.usage.find((item) => item.limit === 'members')).toMatchObject({ used: 0, max: 15 })
     expect(summary.license).toMatchObject({ id: 'lic_1', edition: 'plus' })

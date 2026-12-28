@@ -589,7 +589,6 @@ function OptionCard({
 function IndexerStep({ status }: { status: OnboardingStatus }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const gate = useProGate()
   const [form, setForm] = useState<IndexerFormState>(emptyIndexerForm)
   const [error, setError] = useState<string | null>(null)
 
@@ -610,7 +609,6 @@ function IndexerStep({ status }: { status: OnboardingStatus }) {
       ])
     },
     onError: (cause) => {
-      if (gate.explains(cause)) return
       setError(cause instanceof Error ? cause.message : t('onboardingIndexerAddFailed'))
     },
   })
@@ -675,7 +673,6 @@ function IndexerStep({ status }: { status: OnboardingStatus }) {
           error={error}
         />
       )}
-      {gate.dialog}
     </>
   )
 }
