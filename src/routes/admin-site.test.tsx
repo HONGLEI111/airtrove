@@ -16,8 +16,8 @@ const defaults: InstanceSettings = {
   pauseLimitMinutes: 30,
 }
 
-const full = { storages: 1, downloadNodes: 1, members: 5, indexers: 1, notificationChannels: 1 }
-const communityFull = { storages: 2, downloadNodes: 2, members: 5, indexers: 2, notificationChannels: 2 }
+const full = { storages: 1, downloadNodes: 1, members: 5, notificationChannels: 1 }
+const communityFull = { storages: 2, downloadNodes: 2, members: 5, notificationChannels: 2 }
 const ACCOUNT = { id: 'acc_1', name: 'Saltbo' }
 
 const pro = editionSummary({
@@ -33,7 +33,7 @@ const plus = editionSummary({
   features: [],
   used: full,
   account: ACCOUNT,
-  limits: { storages: 3, downloadNodes: 2, members: 15, indexers: 3, notificationChannels: 3 },
+  limits: { storages: 3, downloadNodes: 2, members: 15, notificationChannels: 3 },
   upgrades: [editionUpgrade('pro', 'Pro')],
   license: { id: 'lic_plus', edition: 'plus', syncedAt: new Date().toISOString() },
 })
@@ -289,7 +289,7 @@ describe('Admin › Site', () => {
 
     const community = await screen.findByRole('region', { name: 'Airtrove' })
     expect(within(community).getByText('Community')).toBeInTheDocument()
-    expect(within(community).getByText(/Free to use\. The 5 items below have limits; 5 are full/u)).toBeInTheDocument()
+    expect(within(community).getByText(/Free to use\. The 4 items below have limits; 4 are full/u)).toBeInTheDocument()
     const storages = within(community).getByText('Storages').closest('li') as HTMLElement
     expect(within(storages).getByText('2 / 2')).toBeInTheDocument()
     expect(storages).toHaveAttribute('data-full', 'true')

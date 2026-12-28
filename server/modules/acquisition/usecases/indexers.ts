@@ -1,6 +1,5 @@
 import { StaleWriteError } from '@server/kernel/errors'
 import { patchStringMap } from '@server/modules/metadata'
-import { assertWithinLimit } from '@server/modules/platform'
 import {
   INDEXER_KIND_LABELS,
   type IndexerActivity,
@@ -42,12 +41,7 @@ export async function getIndexerHealth(deps: Deps, id: string): Promise<IndexerH
     : null
 }
 
-export async function countedIndexers(deps: Pick<Deps, 'indexersRepo'>): Promise<string[]> {
-  return (await deps.indexersRepo.list()).map((item) => item.description || item.kind)
-}
-
 export async function createIndexer(deps: Deps, input: IndexerInput): Promise<IndexerSummary> {
-  await assertWithinLimit(deps, 'indexers', async () => (await countedIndexers(deps)).length)
   await assertDescribable(deps, input)
   return toSummary(deps, await deps.indexersRepo.create(input))
 }

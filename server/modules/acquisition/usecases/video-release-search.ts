@@ -10,6 +10,7 @@ import type { AcquisitionKindDeps, TitleCardRead } from './kinds/kind'
 type Deps = AcquisitionKindDeps
 
 const SEARCH_LANGUAGE = 'en-US'
+const MAX_ALIAS_SEARCH_TITLES = 6
 
 export interface VideoSearchPlan {
   target: FulfilmentTarget
@@ -31,12 +32,30 @@ export async function videoSearchPlan(
 ): Promise<VideoSearchPlan> {
   const source = await resolveSourceTarget(deps, 'tmdb')
   const english = englishSource(source)
-  const [summary, englishSummary, imdbId] = await Promise.all([
+  const [summary, englishSummary, imdbId, aliases] = await Promise.all([
     titleCard(deps, title),
     english === source ? null : deps.mediaProvider.summary(english, title.kind, title.tmdbId),
     title.imdbId ?? deps.mediaProvider.imdbId(source, title.kind, title.tmdbId).catch(() => null),
+    deps.mediaProvider.aliasTitles
+      ? deps.mediaProvider.aliasTitles(source, title.kind, title.tmdbId).catch((): string[] => [])
+      : Promise.resolve<string[]>([]),
   ])
-  const searchTitles = uniqueStrings([englishSummary?.title ?? summary.title, summary.title])
+  const baseTitles = uniqueStrings([
+    englishSummary?.title ?? summary.title,
+    summary.title,
+    summary.originalTitle,
+    englishSummary?.originalTitle,
+  ])
+  const known = new Set(baseTitles.map((name) => name.toLowerCase()))
+  const aliasTitles = uniqueStrings(aliases)
+    .filter((name) => {
+      const key = name.toLowerCase()
+      if (known.has(key)) return false
+      known.add(key)
+      return true
+    })
+    .slice(0, MAX_ALIAS_SEARCH_TITLES)
+  const searchTitles = [...baseTitles, ...aliasTitles]
   const year = englishSummary?.releaseYear ?? summary.releaseYear
   const subject: ReleaseSubject = {
     titles: uniqueStrings([...searchTitles, summary.originalTitle, englishSummary?.originalTitle]),

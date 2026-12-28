@@ -415,34 +415,6 @@ describe('OnboardingPage', () => {
     )
   })
 
-  it('explains a Pro limit instead of printing the refusal [spec: instance/onboarding-steps-in-order]', async () => {
-    server.use(
-      http.get('/api/onboarding', () => HttpResponse.json(onboardingStatus({ steps: steps({}) }))),
-      http.get('/api/edition', editionResponse),
-      http.get('/api/indexers', () => HttpResponse.json({ items: [] })),
-      http.post('/api/indexers', () =>
-        HttpResponse.json(
-          {
-            type: 'http://localhost/problems/pro-required',
-            title: 'Airtrove Pro required',
-            status: 403,
-            detail: 'Community allows 1 of indexers; Pro allows more.',
-            limit: 'indexers',
-          },
-          { status: 403 },
-        ),
-      ),
-      http.get('/api/downloaders', () => HttpResponse.json({ items: [] })),
-    )
-
-    renderApp('/onboarding?step=indexer', { role: 'admin' })
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Add indexer' }))
-
-    expect(await screen.findByRole('heading', { name: 'Indexer limit reached' })).toBeVisible()
-    expect(screen.queryByText(/Community allows 1 of indexers/)).not.toBeInTheDocument()
-  })
-
   it('sets up CookieCloud from the storage step to add a Quark drive [spec: storages/cookiecloud-from-wizard]', async () => {
     server.use(
       http.get('/api/onboarding', () => HttpResponse.json(onboardingStatus({ steps: steps({ indexer: true }) }))),
