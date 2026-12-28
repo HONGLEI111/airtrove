@@ -1392,6 +1392,78 @@ it('recognizes a rate limit from the configured AirMeta origin on each TMDB read
   ])
 })
 
+describe('TMDB alternative titles', () => {
+  const source = { baseUrl: 'https://airmeta.tftt.cc/api/mirrors/tmdb', language: 'en-US' }
+
+  it('reads film and series alternative titles, putting romaji titles first', async () => {
+    const fetch = vi.fn(async (input: string | URL) => {
+      const url = new URL(input.toString())
+      if (url.pathname.endsWith('/movie/123/alternative_titles')) {
+        return Response.json({
+          id: 123,
+          titles: [
+            { iso_3166_1: 'JP', title: ' 葬送のフリーレン ', type: 'Native' },
+            { iso_3166_1: 'US', title: 'Sousou no Frieren', type: 'Romaji' },
+            { iso_3166_1: 'US', title: 'sousou no frieren', type: 'Rōmaji' },
+            { iso_3166_1: 'US', title: 'Frieren', type: 'Short' },
+          ],
+        })
+      }
+      return Response.json({
+        id: 456,
+        results: [
+          { iso_3166_1: 'JP', title: 'Kimetsu no Yaiba', type: 'Romaji' },
+          { iso_3166_1: 'US', title: 'Demon Slayer', type: 'English' },
+        ],
+      })
+    })
+    vi.stubGlobal('fetch', fetch)
+    const provider = createTmdbMediaProvider()
+
+    await expect(provider.aliasTitles?.(source, 'movie', 123)).resolves.toEqual([
+      'Sousou no Frieren',
+      '葬送のフリーレン',
+      'Frieren',
+    ])
+    await expect(provider.aliasTitles?.(source, 'tv', 456)).resolves.toEqual(['Kimetsu no Yaiba', 'Demon Slayer'])
+    expect(fetch.mock.calls.map(([input]) => input.toString())).toEqual([
+      'https://airmeta.tftt.cc/api/mirrors/tmdb/movie/123/alternative_titles',
+      'https://airmeta.tftt.cc/api/mirrors/tmdb/tv/456/alternative_titles',
+    ])
+  })
+
+  it('skips malformed alternatives and reports missing, busy and failed titles', async () => {
+    const fetch = vi.fn(async (input: string | URL) => {
+      const id = Number(new URL(input.toString()).pathname.split('/').at(-2))
+      if (id === 404) return new Response(null, { status: 404 })
+      if (id === 429) return new Response(null, { status: 429, headers: { 'Retry-After': '45' } })
+      if (id === 500) return new Response(null, { status: 500 })
+      if (id === 1) return Response.json({})
+      if (id === 2) return Response.json({ results: 'not an array' })
+      return Response.json({
+        results: [
+          null,
+          'bad',
+          {},
+          { title: 42 },
+          { title: '' },
+          { title: '   ' },
+          { title: '  Kept  ', type: 'Romaji' },
+        ],
+      })
+    })
+    vi.stubGlobal('fetch', fetch)
+    const provider = createTmdbMediaProvider()
+
+    await expect(provider.aliasTitles?.(source, 'tv', 1)).resolves.toEqual([])
+    await expect(provider.aliasTitles?.(source, 'tv', 2)).resolves.toEqual([])
+    await expect(provider.aliasTitles?.(source, 'tv', 3)).resolves.toEqual(['Kept'])
+    await expect(provider.aliasTitles?.(source, 'tv', 404)).resolves.toEqual([])
+    await expect(provider.aliasTitles?.(source, 'tv', 429)).rejects.toBeInstanceOf(MetadataBusyError)
+    await expect(provider.aliasTitles?.(source, 'tv', 500)).rejects.toBeInstanceOf(ResourceUpstreamError)
+  })
+})
+
 describe('TMDB romaji titles', () => {
   const source = { baseUrl: 'https://airmeta.tftt.cc/api/mirrors/tmdb', language: 'en-US' }
   const answers: Record<number, unknown> = {

@@ -7,6 +7,8 @@ Feature: Searching indexers
     Given an instance that reads metadata in Chinese
     When a request or Stremio searches for a film or an episode
     Then the indexers are searched by the English title first and by the Chinese title only when that finds nothing acceptable
+    And a work whose original title is another name is searched by that original title after those titles
+    And a work with alternate names is searched by its romaji titles first and then its other aliases, at most six
     And an episode is searched by its number first and by its season pack next, the pack judged by the size of one episode
 
   @indexing/search/search-by-use @unit

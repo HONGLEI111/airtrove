@@ -863,6 +863,42 @@ export async function findByImdbId(source: TmdbClientTarget, imdbId: string): Pr
 
 const ROMAJI_TITLE_TYPES = new Set(['romaji', 'romanized', 'romanization'])
 
+export async function getTitleAliases(source: TmdbClientTarget, kind: MediaKind, tmdbId: number): Promise<string[]> {
+  const target = toTarget(source)
+  const endpoint = kind === 'movie' ? 'movie' : 'tv'
+  const url = new URL(`${target.baseUrl}/${endpoint}/${tmdbId}/alternative_titles`)
+  let response: Response
+  try {
+    response = await fetchTmdb(target, url)
+  } catch (error) {
+    if (error instanceof UpstreamNotFoundError) return []
+    throw error
+  }
+  const payload = (await response.json()) as {
+    titles?: unknown
+    results?: unknown
+  } | null
+  const listed = kind === 'movie' ? payload?.titles : payload?.results
+  if (!Array.isArray(listed)) return []
+  const romaji: string[] = []
+  const other: string[] = []
+  const seen = new Set<string>()
+  for (const entry of listed) {
+    if (!entry || typeof entry !== 'object') continue
+    const { title, type } = entry as { title?: unknown; type?: unknown }
+    if (typeof title !== 'string') continue
+    const name = title.trim()
+    if (!name) continue
+    const key = name.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    const label = typeof type === 'string' ? type.trim().toLowerCase() : ''
+    if (ROMAJI_TITLE_TYPES.has(label)) romaji.push(name)
+    else other.push(name)
+  }
+  return [...romaji, ...other]
+}
+
 export async function getRomajiTitles(source: TmdbClientTarget, tmdbId: number): Promise<string[]> {
   const target = toTarget(source)
   const url = new URL(`${target.baseUrl}/tv/${tmdbId}`)
@@ -1898,6 +1934,7 @@ export function createTmdbMediaProvider(
     personCredits: (source, id) => tmdbMediaProvider.personCredits(withReads(source), id),
     schedules: (source, reads) =>
       readSchedules(tmdbReads(toTarget(withReads(source)), metadataCloud), source.language, reads),
+    aliasTitles: (source, kind, id) => getTitleAliases(withReads(source), kind, id),
     romajiTitles: (source, tmdbId) => getRomajiTitles(withReads(source), tmdbId),
   }
 }
@@ -1921,6 +1958,7 @@ export const tmdbMediaProvider: MediaProvider = {
   collection: (source, id) => getCollection(source, id, source.language),
   watchClickouts: (kind, id, watchRegion) => getWatchClickouts(kind, id, watchRegion),
   schedule: (source, kind, id, range) => getMediaSchedule(source, kind, id, range, source.language),
+  aliasTitles: (source, kind, id) => getTitleAliases(source, kind, id),
   romajiTitles: (source, tmdbId) => getRomajiTitles(source, tmdbId),
   imdbId: (source, kind, id) => getImdbId(source, kind, id),
   findByImdbId: (source, imdbId) => findByImdbId(source, imdbId),
